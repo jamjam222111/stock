@@ -135,12 +135,18 @@ async function main() {
   }
 
   const refreshPolicy = Object.fromEntries(symbols.map((symbol) => [symbol.ticker, `${symbol.refreshHours}h`]));
+  const latestByTicker = Object.fromEntries(symbols.map((symbol) => [symbol.ticker, data[symbol.ticker]?.rows?.at(-1)?.date || null]));
+  const allDates = Object.values(data).flatMap((item) => (item.rows || []).map((row) => row.date)).filter(Boolean).sort();
   const output = {
     source: 'live',
     provider: apiKey ? 'Twelve Data' : 'Yahoo Finance public chart',
     updatedAt: new Date().toISOString(),
     updatedByTicker,
     refreshPolicy,
+    latestByTicker,
+    coverageStart: allDates[0] || null,
+    coverageEnd: allDates.at(-1) || null,
+    symbolCount: Object.keys(data).length,
     message: errors.length
       ? `${fetched}개 종목 갱신, ${skipped}개 종목 유지, ${errors.length}개 종목 실패`
       : `${fetched}개 종목 갱신, ${skipped}개 종목 유지. 최신 일봉 데이터가 반영되었습니다.`,

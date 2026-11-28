@@ -65,6 +65,20 @@ function updateRebalancing(period) {
   });
 }
 
+async function refreshLandingDataStatus() {
+  try {
+    const response = await fetch(`data/live-market.json?v=${Date.now()}`);
+    const payload = await response.json();
+    const start = payload.coverageStart ? new Date(payload.coverageStart).getFullYear() : '—';
+    const end = payload.coverageEnd ? new Date(payload.coverageEnd).getFullYear() : '—';
+    const latest = payload.coverageEnd ? new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date(payload.coverageEnd)) : '최신 데이터 확인 중';
+    document.querySelector('#landing-data-range')?.replaceChildren(document.createTextNode(`${start} — ${end} · ${payload.symbolCount || Object.keys(payload.data || {}).length}개 종목`));
+    document.querySelector('#landing-latest-date')?.replaceChildren(document.createTextNode(latest));
+    document.querySelector('#landing-symbol-count')?.replaceChildren(document.createTextNode(`${payload.symbolCount || Object.keys(payload.data || {}).length}개 최신`));
+  } catch { /* 연결 실패 시 기존 화면을 유지한다. */ }
+}
+if (document.querySelector('.landing-page')) { refreshLandingDataStatus(); window.setInterval(refreshLandingDataStatus, 5 * 60 * 1000); }
+
 // 랜딩페이지 안에서 자산 비중을 직접 편집하고 저장한다.
 const allocationCard = document.querySelector('.allocation-card');
 if (allocationCard) {

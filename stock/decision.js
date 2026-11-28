@@ -19,4 +19,5 @@ function renderDecision(profile) {
 
 $('#decision-guide-toggle').addEventListener('click', () => { const panel = $('#decision-guide-panel'); const open = !panel.hidden; panel.hidden = open; $('#decision-guide-toggle').setAttribute('aria-expanded', String(!open)); $('#decision-guide-toggle').innerHTML = open ? '사용 가이드 보기 <span>↓</span>' : '사용 가이드 닫기 <span>↑</span>'; });
 $('#profile-form').addEventListener('submit', (event) => { event.preventDefault(); renderDecision({ income:Number($('#monthly-income').value)||0, expenses:Number($('#monthly-expenses').value)||0, cash:Number($('#current-cash').value)||0, emergencyMonths:Number($('#emergency-months').value)||6, horizon:Number($('#goal-horizon').value)||7, risk:$('#risk-profile').value, debt:$('#high-interest-debt').checked }); });
-(async function init(){ try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; } catch { liveData = {}; } })();
+async function loadDecisionMarketData() { try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; } catch { liveData = {}; } }
+(async function init(){ await loadDecisionMarketData(); window.setInterval(loadDecisionMarketData, 5 * 60 * 1000); })();
