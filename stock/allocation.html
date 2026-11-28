@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="원하는 자산 비중으로 포트폴리오 성과를 확인하는 자산배분 백테스트" />
+  <title>QUANTLY — 자산배분 백테스트</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="allocation.css" />
+</head>
+<body class="allocation-page">
+  <header class="site-header allocation-header">
+    <a class="brand" href="index.html" aria-label="Quantly 홈"><span class="brand-mark">Q</span><span>QUANTLY</span></a>
+    <nav class="allocation-nav"><a href="index.html">← 랜딩페이지</a><a href="backtest.html">개별 종목 백테스트</a></nav>
+    <span class="allocation-status"><i></i> PORTFOLIO LAB</span>
+  </header>
+
+  <main class="allocation-main">
+    <section class="allocation-intro">
+      <div>
+        <div class="section-kicker">07 / ASSET ALLOCATION LAB</div>
+        <h1>원하는 비중으로<br /><em>포트폴리오를 검증하세요.</em></h1>
+        <p>주식 하나의 수익률보다 중요한 것은 자산을 어떻게 나누고, 하락을 얼마나 견딜 수 있는지입니다. 자산을 선택하고 비중을 정한 뒤 과거 시장에서 결과를 확인해 보세요.</p>
+      </div>
+      <button class="guide-button" id="guide-toggle" type="button" aria-expanded="false">사용 가이드 보기 <span>↓</span></button>
+    </section>
+
+    <section class="guide-panel" id="guide-panel" hidden>
+      <div class="guide-panel-head"><span class="section-kicker">BEGINNER GUIDE</span><strong>자산배분 백테스트는 이렇게 사용합니다.</strong></div>
+      <div class="guide-steps">
+        <article><b>01</b><h3>자산을 고르세요</h3><p>주식·채권·금·현금성 자산 중 원하는 자산을 선택합니다. 처음이라면 VTI·TLT·GLD·SHY 4개로 시작해 보세요.</p></article>
+        <article><b>02</b><h3>비중 합계를 100%로 맞추세요</h3><p>각 자산에 투자할 비율을 입력합니다. 합계가 100%가 되어야 실제 백테스트를 실행할 수 있습니다.</p></article>
+        <article><b>03</b><h3>리밸런싱을 정하세요</h3><p>월간은 자주 원래 비중으로 되돌리고, 연간은 거래를 줄입니다. 리밸런싱 주기가 결과에 어떤 차이를 만드는지 비교해 보세요.</p></article>
+        <article><b>04</b><h3>수익률보다 낙폭을 먼저 보세요</h3><p>최종 금액·연환산 수익률과 함께 최대 낙폭과 변동성을 확인해야 실제로 버틸 수 있는 전략인지 판단할 수 있습니다.</p></article>
+      </div>
+    </section>
+
+    <section class="allocation-workspace">
+      <aside class="settings-card">
+        <div class="card-label">BACKTEST SETTINGS</div>
+        <h2>조건 설정</h2>
+        <label>검증 기간<select id="period-years"><option value="5">최근 5년</option><option value="10" selected>최근 10년</option><option value="15">최근 15년</option></select></label>
+        <div class="input-pair"><label>시작금<input id="initial-capital" type="number" min="0" step="100000" value="10000000" /><small>원</small></label><label>월 적립금<input id="monthly-contribution" type="number" min="0" step="10000" value="300000" /><small>원</small></label></div>
+        <label>거래 수수료 (%)<input id="fee-rate" type="number" min="0" step="0.01" value="0.1" /></label>
+        <div class="setting-divider"></div>
+        <div class="setting-title">리밸런싱 주기 <span class="help-dot" title="목표 비중으로 되돌리는 주기입니다.">?</span></div>
+        <div class="segmented" id="rebalance-options"><button type="button" data-value="monthly" class="active">월간</button><button type="button" data-value="quarterly">분기</button><button type="button" data-value="yearly">연간</button></div>
+        <div class="setting-divider"></div>
+        <div class="data-note"><i></i><span><b id="data-provider">데이터 확인 중</b><small>최신 일봉 데이터를 사용합니다.</small></span></div>
+        <button class="button button-primary run-button" id="run-backtest" type="button">백테스트 실행 <span>→</span></button>
+        <button class="reset-link" id="reset-allocation" type="button">기본 포트폴리오로 초기화</button>
+      </aside>
+
+      <div class="portfolio-card">
+        <div class="portfolio-card-head"><div><div class="card-label">PORTFOLIO BUILDER</div><h2>자산 설정 <small id="asset-count">4 / 10</small></h2></div><div class="builder-actions"><button type="button" id="equal-weight">동일 비중</button><button type="button" id="save-allocation">저장</button></div></div>
+        <div class="weight-status"><span id="weight-status-text">합계 100% · 실행할 준비가 됐습니다.</span><strong id="weight-total">100%</strong></div>
+        <div id="asset-list" class="asset-list"></div>
+        <button type="button" class="add-asset" id="add-asset">＋ 자산 추가</button>
+      </div>
+
+      <aside class="donut-card"><div class="card-label">PORTFOLIO MIX</div><h2>포트폴리오 비중</h2><div class="donut" id="donut"><div><strong id="donut-total">100%</strong><span>합계</span></div></div><div id="legend" class="legend-list"></div></aside>
+    </section>
+
+    <section class="results-section" id="results-section">
+      <div class="results-heading"><div><div class="section-kicker">RESULT / PORTFOLIO PERFORMANCE</div><h2>이 배분은 과거 시장에서<br /><em>어떻게 움직였을까요?</em></h2></div><span class="result-period" id="result-period">최근 10년 · 월간 리밸런싱</span></div>
+      <div class="metric-grid"><div><span>최종 평가금액</span><strong id="result-final">—</strong><small id="result-return">실행 후 계산됩니다</small></div><div><span>총 투자금</span><strong id="result-invested">—</strong><small>초기금 + 월 적립금</small></div><div class="loss-metric"><span>최대 낙폭</span><strong id="result-mdd">—</strong><small>최고점 대비 최대 하락</small></div><div><span>연환산 수익률</span><strong id="result-cagr">—</strong><small>복리 기준</small></div></div>
+      <div class="chart-card"><div class="chart-head"><div><span class="muted-label">PORTFOLIO VALUE</span><strong id="chart-current">—</strong></div><span class="chart-hint">차트에 마우스를 올리면 날짜와 금액을 확인할 수 있습니다.</span></div><div class="portfolio-chart-wrap"><canvas id="portfolio-chart" width="1200" height="400"></canvas><div class="portfolio-tooltip" id="portfolio-tooltip" role="status"><b></b><strong></strong><small></small></div></div></div>
+      <div class="result-bottom"><div><span>변동성</span><strong id="result-volatility">—</strong></div><div><span>리밸런싱 횟수</span><strong id="result-rebalances">—</strong></div><div><span>가장 큰 하락 구간</span><strong id="result-drawdown-range">—</strong></div><div><span>데이터 기준</span><strong>일봉 종가</strong></div></div>
+      <p class="disclaimer">※ 과거 데이터 기반의 교육용 분석이며 미래 수익을 보장하지 않습니다. 배당·세금·환율·실제 체결 가격에 따라 결과가 달라질 수 있습니다.</p>
+    </section>
+  </main>
+  <footer class="footer section-pad"><a class="brand" href="index.html"><span class="brand-mark">Q</span><span>QUANTLY</span></a><span>© 2025 QUANTLY LAB. 데이터로 검증하고, 스스로 판단하세요.</span><a href="#top">위로 올라가기 ↑</a></footer>
+  <script src="allocation.js"></script>
+</body>
+</html>
