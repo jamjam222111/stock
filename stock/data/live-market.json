@@ -1,7 +1,7 @@
 {
   "source": "live",
   "provider": "Yahoo Finance public chart",
-  "updatedAt": "2026-11-28T05:14:27.477Z",
+  "updatedAt": "2026-11-28T05:15:36.741Z",
   "updatedByTicker": {
     "AAPL": "2026-11-28T05:14:23.232Z",
     "MSFT": "2026-11-28T05:14:23.480Z",
@@ -46,7 +46,7 @@
     "003670": "24h",
     "028260": "24h"
   },
-  "message": "20개 종목 갱신, 0개 종목 유지. 최신 일봉 데이터가 반영되었습니다.",
+  "message": "0개 종목 갱신, 20개 종목 유지. 최신 일봉 데이터가 반영되었습니다.",
   "errors": [],
   "data": {
     "AAPL": {
