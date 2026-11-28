@@ -71,6 +71,25 @@
       <div class="result-bottom"><div><span>변동성</span><strong id="result-volatility">—</strong></div><div><span>리밸런싱 횟수</span><strong id="result-rebalances">—</strong></div><div><span>가장 큰 하락 구간</span><strong id="result-drawdown-range">—</strong></div><div><span>데이터 기준</span><strong>일봉 종가</strong></div></div>
       <p class="disclaimer">※ 과거 데이터 기반의 교육용 분석이며 미래 수익을 보장하지 않습니다. 배당·세금·환율·실제 체결 가격에 따라 결과가 달라질 수 있습니다.</p>
     </section>
+
+    <section class="decision-section" id="decision-helper">
+      <div class="results-heading"><div><div class="section-kicker">08 / YOUR DECISION MAP</div><h2>내 상황과 시장 흐름을 함께 보고<br /><em>다음 행동을 정리하세요.</em></h2></div><span class="result-period">예측이 아닌 시나리오 안내</span></div>
+      <div class="decision-grid">
+        <form class="profile-card" id="profile-form">
+          <div class="card-label">MY FINANCIAL PROFILE</div><h3>먼저 내 상황을 알려주세요.</h3>
+          <p class="profile-help">정확한 상품 추천이 아니라, 비상자금·투자기간·위험성향을 고려한 교육용 점검입니다.</p>
+          <label>월 세후 소득<input id="monthly-income" type="number" min="0" step="10000" value="4000000" /><small>원</small></label>
+          <label>월 필수 지출<input id="monthly-expenses" type="number" min="0" step="10000" value="2500000" /><small>원</small></label>
+          <div class="input-pair"><label>현재 현금성 자산<input id="current-cash" type="number" min="0" step="100000" value="10000000" /><small>원</small></label><label>목표 비상자금<input id="emergency-months" type="number" min="1" max="24" step="1" value="6" /><small>개월</small></label></div>
+          <label>투자 예정 기간<select id="goal-horizon"><option value="3">3년 이내</option><option value="7" selected>4~7년</option><option value="15">8~15년</option><option value="25">15년 이상</option></select></label>
+          <label>내 위험성향<select id="risk-profile"><option value="conservative">안정형 · 손실을 크게 원하지 않음</option><option value="balanced" selected>중립형 · 성장과 방어를 함께</option><option value="growth">성장형 · 큰 변동도 감수</option></select></label>
+          <label class="check-row"><input id="high-interest-debt" type="checkbox" /> 고금리 부채를 갚는 중입니다</label>
+          <button class="button button-primary decision-button" type="submit">내 상황 분석하기 <span>→</span></button>
+        </form>
+        <div class="decision-result" id="decision-result" aria-live="polite"><div class="decision-empty"><span class="decision-icon">◎</span><h3>내 상황 분석하기를 눌러보세요.</h3><p>소득과 지출, 투자기간, 최신 시장 흐름을 함께 확인해 다음 점검 순서를 보여드립니다.</p></div></div>
+      </div>
+      <div class="decision-footnote">시장 상태는 VTI·TLT·GLD·SHY의 최신 일봉 가격과 이동평균·변동성으로 계산한 참고 신호입니다. 미래 가격이나 수익률을 예측하거나 보장하지 않습니다.</div>
+    </section>
   </main>
   <footer class="footer section-pad"><a class="brand" href="index.html"><span class="brand-mark">Q</span><span>QUANTLY</span></a><span>© 2025 QUANTLY LAB. 데이터로 검증하고, 스스로 판단하세요.</span><a href="#top">위로 올라가기 ↑</a></footer>
   <script src="allocation.js"></script>
