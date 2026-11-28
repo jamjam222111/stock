@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="소득·지출·투자기간과 최신 시장 흐름을 함께 점검하는 교육용 투자 의사결정 도우미" />
+  <title>QUANTLY — 내 상황·시장 분석</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="allocation.css" />
+</head>
+<body class="allocation-page decision-page">
+  <header class="site-header allocation-header">
+    <a class="brand" href="index.html"><span class="brand-mark">Q</span><span>QUANTLY</span></a>
+    <nav class="allocation-nav"><a href="index.html">← 랜딩페이지</a><a href="allocation.html">자산배분 백테스트</a><a href="backtest.html">개별 종목 백테스트</a></nav>
+    <span class="allocation-status"><i></i> DECISION MAP</span>
+  </header>
+  <main class="allocation-main">
+    <section class="allocation-intro decision-intro">
+      <div><div class="section-kicker">08 / YOUR DECISION MAP</div><h1>내 상황과 시장 흐름을 함께 보고<br /><em>다음 행동을 정리하세요.</em></h1><p>소득·지출·비상자금·투자기간과 최신 일봉 흐름을 한 화면에서 점검합니다. 시장을 맞히는 예언이 아니라, 상황별로 무엇을 먼저 확인할지 알려주는 교육용 도구입니다.</p></div>
+      <button class="guide-button" id="decision-guide-toggle" type="button" aria-expanded="false">사용 가이드 보기 <span>↓</span></button>
+    </section>
+    <section class="guide-panel" id="decision-guide-panel" hidden><div class="guide-panel-head"><span class="section-kicker">HOW TO USE</span><strong>결과를 이렇게 읽어보세요.</strong></div><div class="guide-steps"><article><b>01</b><h3>내 재무상황 입력</h3><p>소득보다 먼저 필수지출과 비상자금을 입력합니다. 투자에 쓸 수 없는 돈을 분리하는 단계입니다.</p></article><article><b>02</b><h3>시장 신호 확인</h3><p>VTI의 최근 흐름과 200일 평균을 비교합니다. 이는 예측이 아니라 현재 가격 흐름을 요약한 참고 신호입니다.</p></article><article><b>03</b><h3>시나리오 표 읽기</h3><p>추천 상품이 아니라 주식·채권·금·현금의 점검 비중입니다. 자신의 목표와 다르면 그대로 사용하지 마세요.</p></article><article><b>04</b><h3>행동 순서 확인</h3><p>비상자금·부채·분할투자·리밸런싱 순서로 확인합니다. 한 번의 공포 매매를 유도하지 않습니다.</p></article></div></section>
+    <section class="decision-grid decision-page-grid">
+      <form class="profile-card" id="profile-form"><div class="card-label">MY FINANCIAL PROFILE</div><h3>내 상황을 입력하세요.</h3><p class="profile-help">개인 맞춤 투자자문이 아닌 교육용 분석입니다.</p><label>월 세후 소득<input id="monthly-income" type="number" min="0" step="10000" value="4000000" /><small>원</small></label><label>월 필수 지출<input id="monthly-expenses" type="number" min="0" step="10000" value="2500000" /><small>원</small></label><div class="input-pair"><label>현재 현금성 자산<input id="current-cash" type="number" min="0" step="100000" value="10000000" /><small>원</small></label><label>목표 비상자금<input id="emergency-months" type="number" min="1" max="24" step="1" value="6" /><small>개월</small></label></div><label>투자 예정 기간<select id="goal-horizon"><option value="3">3년 이내</option><option value="7" selected>4~7년</option><option value="15">8~15년</option><option value="25">15년 이상</option></select></label><label>내 위험성향<select id="risk-profile"><option value="conservative">안정형 · 손실을 크게 원하지 않음</option><option value="balanced" selected>중립형 · 성장과 방어를 함께</option><option value="growth">성장형 · 큰 변동도 감수</option></select></label><label class="check-row"><input id="high-interest-debt" type="checkbox" /> 고금리 부채를 갚는 중입니다</label><button class="button button-primary decision-button" type="submit">내 상황 분석하기 <span>→</span></button></form>
+      <div class="decision-result" id="decision-result" aria-live="polite"><div class="decision-empty"><span class="decision-icon">◎</span><h3>내 상황 분석하기를 눌러보세요.</h3><p>입력값과 최신 시장 데이터를 함께 확인해 다음 점검 순서를 보여드립니다.</p></div></div>
+    </section>
+    <section class="decision-table-section"><div class="section-kicker">SCENARIO TABLE</div><h2>시장 상황별로 무엇을<br /><em>점검할까요?</em></h2><div class="decision-table"><div class="decision-table-row decision-table-head"><span>상황</span><span>먼저 확인할 것</span><span>점검 방향</span></div><div class="decision-table-row"><strong>비상자금 부족</strong><span>필수지출 × 목표 개월</span><span>현금성 자산 우선</span></div><div class="decision-table-row"><strong>시장 약세 신호</strong><span>VTI의 최근 흐름·200일 평균</span><span>분할 투입·채권·현금 비중 점검</span></div><div class="decision-table-row"><strong>고금리 부채 보유</strong><span>부채 금리와 상환 계획</span><span>추가 투자 전 상환 비교</span></div><div class="decision-table-row"><strong>장기 투자·여유자금</strong><span>목표기간·위험성향</span><span>분산 주식과 정기 리밸런싱</span></div></div><p class="decision-footnote">위 표는 일반적인 교육용 점검 순서입니다. 모든 투자에는 손실 위험이 있고, 개인의 세금·보험·부채·목표에 따라 판단이 달라질 수 있습니다.</p></section>
+  </main>
+  <footer class="footer section-pad"><a class="brand" href="index.html"><span class="brand-mark">Q</span><span>QUANTLY</span></a><span>© 2025 QUANTLY LAB. 교육용 의사결정 도구</span><a href="#top">위로 올라가기 ↑</a></footer>
+  <script src="decision.js"></script>
+</body>
+</html>
