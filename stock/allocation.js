@@ -7,6 +7,7 @@ const assetCatalog = [
   { ticker:'TLT', name:'미국 장기채', short:'TLT', type:'bond', color:'#27b7b0' },
   { ticker:'GLD', name:'금', short:'GLD', type:'gold', color:'#f2a000' },
   { ticker:'SHY', name:'현금성 자산', short:'SHY', type:'cash', color:'#9b61d7' },
+  { ticker:'BTC', name:'비트코인', short:'BTC', type:'crypto', color:'#f28b28' },
   { ticker:'AAPL', name:'Apple', short:'AAPL', type:'stock', color:'#2864d7' },
   { ticker:'MSFT', name:'Microsoft', short:'MSFT', type:'stock', color:'#2864d7' },
   { ticker:'NVDA', name:'NVIDIA', short:'NVDA', type:'stock', color:'#2864d7' },
@@ -18,6 +19,7 @@ const defaults = [
   { ticker:'VTI', weight:30 }, { ticker:'TLT', weight:40 }, { ticker:'GLD', weight:15 }, { ticker:'SHY', weight:15 },
 ];
 let liveData = {};
+let macroData = {};
 let portfolio = structuredClone(defaults);
 let rebalance = 'monthly';
 let chartState = null;
@@ -106,6 +108,39 @@ $('#reset-allocation').addEventListener('click', () => {portfolio=structuredClon
 $('#run-backtest').addEventListener('click', runBacktest);
 
 function movingAverage(values, period) { const valid = values.filter(Number.isFinite); const slice = valid.slice(-period); return slice.reduce((sum, value) => sum + value, 0) / Math.max(1, slice.length); }
+function marketMetric(ticker) {
+  const prices = (liveData[ticker]?.rows || []).map((row) => Number(row.price)).filter(Number.isFinite);
+  if (prices.length < 2) return null;
+  const latest = prices.at(-1); const prior60 = prices.at(-61) || prices[0]; const ma200 = movingAverage(prices, 200);
+  const returns = prices.slice(1).map((price, index) => price / prices[index] - 1).filter(Number.isFinite);
+  const avg = returns.reduce((sum, value) => sum + value, 0) / Math.max(1, returns.length);
+  const variance = returns.reduce((sum, value) => sum + (value - avg) ** 2, 0) / Math.max(1, returns.length);
+  return { latest, recent60: (latest / prior60 - 1) * 100, year: (latest / (prices.at(-253) || prices[0]) - 1) * 100, ma200, volatility: Math.sqrt(variance) * Math.sqrt(252) * 100 };
+}
+function normalizeWeights(weights) {
+  const entries = Object.entries(weights).filter(([, value]) => value > 0);
+  const total = entries.reduce((sum, [, value]) => sum + value, 0) || 1;
+  const rounded = Object.fromEntries(entries.map(([ticker, value]) => [ticker, Math.round(value / total * 100)]));
+  const difference = 100 - Object.values(rounded).reduce((sum, value) => sum + value, 0);
+  const first = Object.keys(rounded)[0]; if (first) rounded[first] += difference;
+  return rounded;
+}
+function autoAllocate() {
+  const metrics = Object.fromEntries(['VTI', 'TLT', 'GLD', 'SHY', 'BTC'].map((ticker) => [ticker, marketMetric(ticker)]));
+  const vti = metrics.VTI; const status = vti?.latest < vti?.ma200 && vti?.recent60 < 0 ? '주의' : vti?.latest > vti?.ma200 && vti?.recent60 > 0 ? '양호' : '혼합';
+  const weights = status === '주의' ? { VTI:25, TLT:30, GLD:15, BTC:5, SHY:25 } : status === '양호' ? { VTI:55, TLT:15, GLD:8, BTC:7, SHY:15 } : { VTI:40, TLT:25, GLD:10, BTC:5, SHY:20 };
+  const cpiYoy = Number(macroData.cpi?.yoy);
+  if (Number.isFinite(cpiYoy) && cpiYoy > 3) { weights.TLT = Math.max(0, weights.TLT - 5); weights.GLD += 3; weights.SHY += 2; }
+  if (!metrics.BTC) { weights.SHY += weights.BTC || 0; delete weights.BTC; }
+  else if (metrics.BTC.volatility > 60) { weights.SHY += Math.max(0, (weights.BTC || 0) - 5); weights.BTC = Math.min(weights.BTC || 0, 5); }
+  const normalized = normalizeWeights(weights);
+  portfolio = Object.entries(normalized).map(([ticker, weight]) => ({ ticker, weight }));
+  renderPortfolio();
+  const capital = Number($('#initial-capital').value) || 0;
+  const summary = portfolio.map((item) => `${asset(item.ticker).name} ${item.weight}% (${won(capital * item.weight / 100)})`).join(' · ');
+  const cpiText = Number.isFinite(cpiYoy) ? `최근 CPI 전년 대비 ${cpiYoy.toFixed(1)}%` : '최근 CPI 데이터 없음';
+  $('#auto-allocation-note').textContent = `데이터 기반 후보를 만들었습니다 · 시장 신호 ${status} · ${cpiText}. ${summary}. 확정 추천이 아니므로 비중과 백테스트 결과를 확인한 뒤 직접 결정하세요.`;
+}
 function marketSignal() {
   const stats = ['VTI', 'TLT', 'GLD', 'SHY'].map((ticker) => { const prices = (liveData[ticker]?.rows || []).map((row) => Number(row.price)).filter(Number.isFinite); const latest = prices.at(-1) || 0; const ma200 = movingAverage(prices, 200); const recent = prices.length > 60 ? (latest / prices.at(-61) - 1) * 100 : 0; return { ticker, latest, ma200, recent, stress: latest < ma200 && recent < 0 }; });
   const vti = stats.find((item) => item.ticker === 'VTI'); return { stats, vti, status: vti?.stress ? 'stress' : vti && vti.latest > vti.ma200 && vti.recent > 0 ? 'good' : 'mixed' };
@@ -120,7 +155,9 @@ function renderDecision(profile) {
   const vtiRecent = signal.vti?.recent || 0; const vtiTrend = signal.vti ? (signal.vti.latest / Math.max(1, signal.vti.ma200) * 100 - 100).toFixed(2) : '0.00';
   $('#decision-result').innerHTML = `<div class="decision-overview"><div><div class="card-label">CURRENT DATA SIGNAL</div><h3>${title}</h3><p>VTI 최근 60일 ${pct(vtiRecent)} · 200일 평균 대비 ${vtiTrend}%</p></div><span class="regime-badge ${signal.status === 'stress' ? 'stress' : signal.status === 'mixed' ? 'mixed' : ''}">${badge}</span></div><div class="decision-alert ${reserveGap > 0 || signal.status === 'stress' ? 'stress' : signal.status === 'good' ? 'good' : ''}">${alert}</div><div class="card-label">SCENARIO ALLOCATION · EDUCATIONAL</div><div class="suggested-allocation"><div><span>분산 주식</span><strong>${allocation.stock}%</strong></div><div><span>채권</span><strong>${allocation.bond}%</strong></div><div><span>금</span><strong>${allocation.gold}%</strong></div><div><span>현금성 자산</span><strong>${allocation.cash}%</strong></div></div><div class="action-list">${actions.map((item,index)=>`<div class="action-item"><b>${index+1}</b><span>${item}</span></div>`).join('')}</div><div class="decision-source">개인 맞춤 투자자문이 아닙니다. <a href="https://www.investor.gov/introduction-investing/getting-started/asset-allocation" target="_blank" rel="noreferrer">Investor.gov 자산배분 안내</a>를 참고하고 실제 결정 전 전문가와 확인하세요.</div>`;
 }
-$('#profile-form').addEventListener('submit', (event) => { event.preventDefault(); renderDecision({ income:Number($('#monthly-income').value)||0, expenses:Number($('#monthly-expenses').value)||0, cash:Number($('#current-cash').value)||0, emergencyMonths:Number($('#emergency-months').value)||6, horizon:Number($('#goal-horizon').value)||7, risk:$('#risk-profile').value, debt:$('#high-interest-debt').checked }); });
+$('#profile-form')?.addEventListener('submit', (event) => { event.preventDefault(); renderDecision({ income:Number($('#monthly-income').value)||0, expenses:Number($('#monthly-expenses').value)||0, cash:Number($('#current-cash').value)||0, emergencyMonths:Number($('#emergency-months').value)||6, horizon:Number($('#goal-horizon').value)||7, risk:$('#risk-profile').value, debt:$('#high-interest-debt').checked }); });
 
-async function loadAllocationMarketData() { try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; $('#data-provider').textContent = `${payload.provider} · ${new Date(payload.updatedAt).toLocaleDateString('ko-KR')} · ${payload.symbolCount || Object.keys(liveData).length}개`; } catch { $('#data-provider').textContent = '데이터 연결 실패 · 데모 실행 불가'; } }
+async function loadAllocationMarketData() { try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; macroData = payload.macro || {}; $('#data-provider').textContent = `${payload.provider} · ${new Date(payload.updatedAt).toLocaleDateString('ko-KR')} · ${payload.symbolCount || Object.keys(liveData).length}개`; } catch { $('#data-provider').textContent = '데이터 연결 실패 · 데모 실행 불가'; } }
 (async function init(){ await loadAllocationMarketData(); try{const saved=JSON.parse(localStorage.getItem('quantly-portfolio-allocation-v1'));if(saved?.portfolio?.length){portfolio=saved.portfolio;rebalance=saved.rebalance||'monthly';}}catch{} renderPortfolio(); window.setInterval(async () => { await loadAllocationMarketData(); }, 5 * 60 * 1000); })();
+
+$('#auto-allocate')?.addEventListener('click', autoAllocate);

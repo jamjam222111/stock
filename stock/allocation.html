@@ -52,6 +52,9 @@
         <div class="segmented" id="rebalance-options"><button type="button" data-value="monthly" class="active">월간</button><button type="button" data-value="quarterly">분기</button><button type="button" data-value="yearly">연간</button></div>
         <div class="setting-divider"></div>
         <div class="data-note"><i></i><span><b id="data-provider">데이터 확인 중</b><small>최신 일봉 데이터를 사용합니다.</small></span></div>
+        <button class="auto-allocation-button" id="auto-allocate" type="button">시장 데이터로 자동 배분 <span>→</span></button>
+        <p class="auto-allocation-help">주식·채권·금·비트코인·최근 물가를 살펴보고 참고용 비중 후보를 만듭니다. 확정 추천이나 자동매매는 아닙니다.</p>
+        <div class="auto-allocation-note" id="auto-allocation-note" aria-live="polite">내 돈과 투자기간을 먼저 확인한 뒤, 후보 비중을 직접 검토하세요.</div>
         <button class="button button-primary run-button" id="run-backtest" type="button">백테스트 실행 <span>→</span></button>
         <button class="reset-link" id="reset-allocation" type="button">기본 포트폴리오로 초기화</button>
       </aside>

@@ -20,6 +20,7 @@ const symbols = [
   { ticker: 'TLT', name: 'iShares 20+ Year Treasury Bond ETF', market: 'US', yahoo: 'TLT', twelve: 'TLT', refreshHours: 24 },
   { ticker: 'GLD', name: 'SPDR Gold Shares', market: 'US', yahoo: 'GLD', twelve: 'GLD', refreshHours: 24 },
   { ticker: 'SHY', name: 'iShares 1-3 Year Treasury Bond ETF', market: 'US', yahoo: 'SHY', twelve: 'SHY', refreshHours: 24 },
+  { ticker: 'BTC', name: 'Bitcoin', market: 'CRYPTO', yahoo: 'BTC-USD', twelve: 'BTC/USD', refreshHours: 12 },
   { ticker: '005930', name: '삼성전자', market: 'KR', yahoo: '005930.KS', twelve: '005930:KRX', refreshHours: 24 },
   { ticker: '000660', name: 'SK하이닉스', market: 'KR', yahoo: '000660.KS', twelve: '000660:KRX', refreshHours: 24 },
   { ticker: '035420', name: 'NAVER', market: 'KR', yahoo: '035420.KS', twelve: '035420:KRX', refreshHours: 24 },
@@ -54,6 +55,37 @@ async function fetchJson(url, options = {}) {
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+}
+
+async function fetchText(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { 'User-Agent': 'Mozilla/5.0 QUANTLY market updater', ...(options.headers || {}) },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.text();
+}
+
+async function fetchFredCpi() {
+  const csv = await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL');
+  const rows = csv.trim().split(/\r?\n/).slice(1).map((line) => {
+    const [date, value] = line.split(',');
+    return { date, value: Number(value) };
+  }).filter((row) => row.date && Number.isFinite(row.value) && row.value > 0);
+  const latest = rows.at(-1);
+  if (!latest) throw new Error('FRED CPI 응답에 유효한 값이 없습니다.');
+  const previous = rows.at(-2) || null;
+  const latestDate = new Date(`${latest.date}T00:00:00Z`);
+  const yearAgoDate = `${latestDate.getUTCFullYear() - 1}-${latest.date.slice(5)}`;
+  const yearAgo = rows.filter((row) => row.date <= yearAgoDate).at(-1) || null;
+  return {
+    source: 'FRED CPIAUCSL',
+    latestDate: latest.date,
+    latest: latest.value,
+    previous: previous?.value ?? null,
+    yearAgo: yearAgo?.value ?? null,
+    yoy: yearAgo ? (latest.value / yearAgo.value - 1) * 100 : null,
+  };
 }
 
 async function fetchYahoo(symbol) {
@@ -109,6 +141,16 @@ async function main() {
   const errors = [];
   let fetched = 0;
   let skipped = 0;
+  let cpi = null;
+  let macroError = null;
+
+  try {
+    cpi = await fetchFredCpi();
+    console.log(`CPI: ${cpi.latestDate} · 전년 동월 대비 ${cpi.yoy?.toFixed(2) ?? '—'}%`);
+  } catch (error) {
+    macroError = `CPI: ${error.message}`;
+    console.error(macroError);
+  }
 
   for (const symbol of symbols) {
     if (!shouldUpdate(symbol.ticker, existing, now)) {
@@ -147,10 +189,11 @@ async function main() {
     coverageStart: allDates[0] || null,
     coverageEnd: allDates.at(-1) || null,
     symbolCount: Object.keys(data).length,
+    macro: { cpi },
     message: errors.length
       ? `${fetched}개 종목 갱신, ${skipped}개 종목 유지, ${errors.length}개 종목 실패`
       : `${fetched}개 종목 갱신, ${skipped}개 종목 유지. 최신 일봉 데이터가 반영되었습니다.`,
-    errors,
+    errors: macroError ? [...errors, macroError] : errors,
     data,
   };
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
