@@ -26,6 +26,7 @@ let rebalance = 'monthly';
 let chartState = null;
 
 function asset(ticker) { return assetCatalog.find((item) => item.ticker === ticker) || assetCatalog[0]; }
+function markManualEdit() { autoAllocationActive = false; }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char])); }
 
 function renderPortfolio() {
@@ -36,9 +37,9 @@ function renderPortfolio() {
     return `<div class="asset-row" data-index="${index}"><span class="asset-type ${info.type}">${info.name}</span><select class="asset-select" aria-label="${info.name} 선택">${options}</select><input class="asset-weight" type="number" min="0" max="100" step="1" value="${item.weight}" aria-label="${info.name} 비중" /><button class="remove-asset" type="button" aria-label="${info.name} 삭제">×</button></div>`;
   }).join('');
   $('#asset-count').textContent = `${portfolio.length} / 10`;
-  list.querySelectorAll('.asset-select').forEach((select) => select.addEventListener('change', (event) => { portfolio[Number(event.target.closest('.asset-row').dataset.index)].ticker = event.target.value; renderPortfolio(); }));
-  list.querySelectorAll('.asset-weight').forEach((input) => input.addEventListener('input', (event) => { portfolio[Number(event.target.closest('.asset-row').dataset.index)].weight = Math.max(0, Number(event.target.value) || 0); updateAllocationView(); }));
-  list.querySelectorAll('.remove-asset').forEach((button) => button.addEventListener('click', (event) => { if (portfolio.length <= 2) return; portfolio.splice(Number(event.target.closest('.asset-row').dataset.index), 1); renderPortfolio(); updateAllocationView(); }));
+  list.querySelectorAll('.asset-select').forEach((select) => select.addEventListener('change', (event) => { markManualEdit(); portfolio[Number(event.target.closest('.asset-row').dataset.index)].ticker = event.target.value; renderPortfolio(); }));
+  list.querySelectorAll('.asset-weight').forEach((input) => input.addEventListener('input', (event) => { markManualEdit(); portfolio[Number(event.target.closest('.asset-row').dataset.index)].weight = Math.max(0, Number(event.target.value) || 0); updateAllocationView(); }));
+  list.querySelectorAll('.remove-asset').forEach((button) => button.addEventListener('click', (event) => { if (portfolio.length <= 2) return; markManualEdit(); portfolio.splice(Number(event.target.closest('.asset-row').dataset.index), 1); renderPortfolio(); updateAllocationView(); }));
   updateAllocationView();
 }
 
@@ -101,11 +102,11 @@ function drawChart(result) { const canvas = $('#portfolio-chart'); const ctx = c
 $('#portfolio-chart').addEventListener('mousemove', (event) => { if(!chartState)return; const canvas=event.currentTarget;const rect=canvas.getBoundingClientRect();const ratio=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width));const index=Math.round(ratio*(chartState.equity.length-1));const tooltip=$('#portfolio-tooltip');tooltip.querySelector('b').textContent=chartState.dates[index];tooltip.querySelector('strong').textContent=won(chartState.equity[index]);tooltip.querySelector('small').textContent=`누적 수익 ${pct(((chartState.equity[index]-chartState.invested)/Math.max(1,chartState.invested))*100)}`;tooltip.style.left=`${Math.min(rect.width-155,Math.max(8,event.clientX-rect.left-70))}px`;tooltip.style.top=`${Math.max(8,event.clientY-rect.top-84)}px`;tooltip.classList.add('is-visible'); });
 $('#portfolio-chart').addEventListener('mouseleave', () => $('#portfolio-tooltip').classList.remove('is-visible'));
 $('#guide-toggle').addEventListener('click', () => { const panel=$('#guide-panel');const isOpen=!panel.hidden;panel.hidden=isOpen;$('#guide-toggle').setAttribute('aria-expanded',String(!isOpen));$('#guide-toggle').innerHTML=isOpen?'사용 가이드 보기 <span>↓</span>':'사용 가이드 닫기 <span>↑</span>'; });
-$('#rebalance-options').addEventListener('click', (event) => { const button=event.target.closest('button');if(!button)return;rebalance=button.dataset.value;document.querySelectorAll('#rebalance-options button').forEach((item)=>item.classList.toggle('active',item===button)); });
-$('#add-asset').addEventListener('click', () => { if(portfolio.length>=10)return;const used=new Set(portfolio.map((item)=>item.ticker));const next=assetCatalog.find((item)=>!used.has(item.ticker));if(next){portfolio.push({ticker:next.ticker,weight:0});renderPortfolio();} });
-$('#equal-weight').addEventListener('click', () => { const weight=Math.floor(100/portfolio.length);portfolio=portfolio.map((item,index)=>({...item,weight:index===portfolio.length-1?100-weight*(portfolio.length-1):weight}));renderPortfolio(); });
+$('#rebalance-options').addEventListener('click', (event) => { const button=event.target.closest('button');if(!button)return;markManualEdit();rebalance=button.dataset.value;document.querySelectorAll('#rebalance-options button').forEach((item)=>item.classList.toggle('active',item===button)); });
+$('#add-asset').addEventListener('click', () => { if(portfolio.length>=10)return;markManualEdit();const used=new Set(portfolio.map((item)=>item.ticker));const next=assetCatalog.find((item)=>!used.has(item.ticker));if(next){portfolio.push({ticker:next.ticker,weight:0});renderPortfolio();} });
+$('#equal-weight').addEventListener('click', () => { markManualEdit();const weight=Math.floor(100/portfolio.length);portfolio=portfolio.map((item,index)=>({...item,weight:index===portfolio.length-1?100-weight*(portfolio.length-1):weight}));renderPortfolio(); });
 $('#save-allocation').addEventListener('click', () => { localStorage.setItem('quantly-portfolio-allocation-v1',JSON.stringify({portfolio,rebalance}));$('#weight-status-text').textContent='이 포트폴리오를 저장했습니다.'; });
-$('#reset-allocation').addEventListener('click', () => {portfolio=structuredClone(defaults);rebalance='monthly';document.querySelectorAll('#rebalance-options button').forEach((button)=>button.classList.toggle('active',button.dataset.value==='monthly'));renderPortfolio();});
+$('#reset-allocation').addEventListener('click', () => { markManualEdit();portfolio=structuredClone(defaults);rebalance='monthly';document.querySelectorAll('#rebalance-options button').forEach((button)=>button.classList.toggle('active',button.dataset.value==='monthly'));renderPortfolio();});
 $('#run-backtest').addEventListener('click', runBacktest);
 
 function movingAverage(values, period) { const valid = values.filter(Number.isFinite); const slice = valid.slice(-period); return slice.reduce((sum, value) => sum + value, 0) / Math.max(1, slice.length); }
