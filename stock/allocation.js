@@ -20,6 +20,7 @@ const defaults = [
 ];
 let liveData = {};
 let macroData = {};
+let autoAllocationActive = false;
 let portfolio = structuredClone(defaults);
 let rebalance = 'monthly';
 let chartState = null;
@@ -125,6 +126,25 @@ function normalizeWeights(weights) {
   const first = Object.keys(rounded)[0]; if (first) rounded[first] += difference;
   return rounded;
 }
+function metricText(metric) {
+  if (!metric) return '최신 데이터가 없어 이 자산은 자동 배분 계산에서 제외했습니다.';
+  return `최근 60일 ${pct(metric.recent60)} · 1년 ${pct(metric.year)} · 200일 평균 대비 ${pct((metric.latest / Math.max(1, metric.ma200) - 1) * 100)} · 연환산 변동성 ${pct(metric.volatility)}`;
+}
+function renderAllocationReasons(status, metrics, cpiYoy) {
+  const panel = $('#auto-allocation-reasons');
+  if (!panel) return;
+  const cpiText = Number.isFinite(cpiYoy) ? `최근 CPI는 전년 대비 ${cpiYoy.toFixed(1)}%로, 물가 부담을 고려해 금·현금성 자산을 조금 보강했습니다.` : '최근 CPI를 불러오지 못해 물가 조정은 적용하지 않았습니다.';
+  const statusText = status === '주의' ? 'VTI가 200일 평균선 아래이고 최근 흐름도 약해 방어 자산 비중을 높인 상태입니다.' : status === '양호' ? 'VTI가 200일 평균선 위이고 최근 흐름도 양호해 성장 자산을 상대적으로 높인 상태입니다.' : '장기 추세와 단기 흐름이 엇갈려 한쪽으로 치우치지 않는 혼합 비중을 사용했습니다.';
+  const reasons = [
+    ['VTI', '미국 주식', '장기 성장 가능성을 담당합니다. 다만 시장 신호가 약하면 낙폭을 줄이기 위해 비중을 낮춥니다.'],
+    ['TLT', '미국 장기채', '주식과 다른 움직임을 기대하는 완충 자산입니다. 금리 변화에 따라 가격이 크게 움직일 수 있어 안전자산으로 단정하지 않습니다.'],
+    ['GLD', '금', '물가 상승이나 시장 불안 때 포트폴리오가 한 자산에만 묶이지 않도록 분산하는 역할입니다.'],
+    ['BTC', '비트코인', '성장성과 분산 가능성을 기대할 수 있지만 변동성이 매우 커서 작은 비중으로 제한합니다. 데이터가 없으면 제외합니다.'],
+    ['SHY', '현금성 자산', '하락기에 버틸 여유와 재투자 대기자금 역할입니다. 수익률보다 손실 감내와 유동성을 우선할 때 비중이 커집니다.'],
+  ];
+  panel.innerHTML = `<div class="auto-reasons-head"><strong>이번 배분의 이유</strong><span>최신 데이터 기준 · ${status} 신호</span></div><p class="auto-reasons-summary">${statusText} ${cpiText}</p><div class="auto-reasons-list">${reasons.filter(([ticker]) => metrics[ticker]).map(([ticker, name, reason]) => `<article><div><b>${name} · ${ticker}</b><span>${reason}</span></div><small>${metricText(metrics[ticker])}</small></article>`).join('')}</div><p class="auto-reasons-foot">이 설명은 현재 데이터로 계산한 참고용 해석입니다. 시장 상황이 바뀌거나 데이터가 갱신되면 다시 계산되며, 자동으로 매수·매도하지 않습니다.</p>`;
+  panel.hidden = false;
+}
 function autoAllocate() {
   const metrics = Object.fromEntries(['VTI', 'TLT', 'GLD', 'SHY', 'BTC'].map((ticker) => [ticker, marketMetric(ticker)]));
   const vti = metrics.VTI; const status = vti?.latest < vti?.ma200 && vti?.recent60 < 0 ? '주의' : vti?.latest > vti?.ma200 && vti?.recent60 > 0 ? '양호' : '혼합';
@@ -135,11 +155,13 @@ function autoAllocate() {
   else if (metrics.BTC.volatility > 60) { weights.SHY += Math.max(0, (weights.BTC || 0) - 5); weights.BTC = Math.min(weights.BTC || 0, 5); }
   const normalized = normalizeWeights(weights);
   portfolio = Object.entries(normalized).map(([ticker, weight]) => ({ ticker, weight }));
+  autoAllocationActive = true;
   renderPortfolio();
   const capital = Number($('#initial-capital').value) || 0;
   const summary = portfolio.map((item) => `${asset(item.ticker).name} ${item.weight}% (${won(capital * item.weight / 100)})`).join(' · ');
   const cpiText = Number.isFinite(cpiYoy) ? `최근 CPI 전년 대비 ${cpiYoy.toFixed(1)}%` : '최근 CPI 데이터 없음';
   $('#auto-allocation-note').textContent = `데이터 기반 후보를 만들었습니다 · 시장 신호 ${status} · ${cpiText}. ${summary}. 확정 추천이 아니므로 비중과 백테스트 결과를 확인한 뒤 직접 결정하세요.`;
+  renderAllocationReasons(status, metrics, cpiYoy);
 }
 function marketSignal() {
   const stats = ['VTI', 'TLT', 'GLD', 'SHY'].map((ticker) => { const prices = (liveData[ticker]?.rows || []).map((row) => Number(row.price)).filter(Number.isFinite); const latest = prices.at(-1) || 0; const ma200 = movingAverage(prices, 200); const recent = prices.length > 60 ? (latest / prices.at(-61) - 1) * 100 : 0; return { ticker, latest, ma200, recent, stress: latest < ma200 && recent < 0 }; });
@@ -157,7 +179,7 @@ function renderDecision(profile) {
 }
 $('#profile-form')?.addEventListener('submit', (event) => { event.preventDefault(); renderDecision({ income:Number($('#monthly-income').value)||0, expenses:Number($('#monthly-expenses').value)||0, cash:Number($('#current-cash').value)||0, emergencyMonths:Number($('#emergency-months').value)||6, horizon:Number($('#goal-horizon').value)||7, risk:$('#risk-profile').value, debt:$('#high-interest-debt').checked }); });
 
-async function loadAllocationMarketData() { try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; macroData = payload.macro || {}; $('#data-provider').textContent = `${payload.provider} · ${new Date(payload.updatedAt).toLocaleDateString('ko-KR')} · ${payload.symbolCount || Object.keys(liveData).length}개`; } catch { $('#data-provider').textContent = '데이터 연결 실패 · 데모 실행 불가'; } }
+async function loadAllocationMarketData() { try { const response = await fetch(`data/live-market.json?v=${Date.now()}`); const payload = await response.json(); liveData = payload.data || {}; macroData = payload.macro || {}; $('#data-provider').textContent = `${payload.provider} · ${new Date(payload.updatedAt).toLocaleDateString('ko-KR')} · ${payload.symbolCount || Object.keys(liveData).length}개`; if (autoAllocationActive) autoAllocate(); } catch { $('#data-provider').textContent = '데이터 연결 실패 · 데모 실행 불가'; } }
 (async function init(){ await loadAllocationMarketData(); try{const saved=JSON.parse(localStorage.getItem('quantly-portfolio-allocation-v1'));if(saved?.portfolio?.length){portfolio=saved.portfolio;rebalance=saved.rebalance||'monthly';}}catch{} renderPortfolio(); window.setInterval(async () => { await loadAllocationMarketData(); }, 5 * 60 * 1000); })();
 
 $('#auto-allocate')?.addEventListener('click', autoAllocate);
