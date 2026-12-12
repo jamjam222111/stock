@@ -85,6 +85,7 @@ if (allocationCard) {
   const allocationRows = [...allocationCard.querySelectorAll('.alloc-row')];
   const allocationDefaults = [30, 40, 15, 15];
   const allocationKey = 'quantly-allocation-v1';
+  const allocationTickers = ['VTI', 'TLT', 'GLD', 'SHY'];
   const totalElement = allocationCard.querySelector('.alloc-top b');
   const periodRow = allocationCard.querySelector('.slider-row');
   const status = document.createElement('p');
@@ -128,7 +129,41 @@ if (allocationCard) {
     const saveButton = actions.querySelector('.allocation-save');
     if (saveButton) saveButton.disabled = total !== 100;
   };
+  const trailingReturn = (payload, ticker, count = 60) => {
+    const rows = payload?.data?.[ticker]?.rows || [];
+    if (rows.length < 2) return null;
+    const latest = Number(rows.at(-1)?.price);
+    const previous = Number(rows[Math.max(0, rows.length - 1 - count)]?.price);
+    return Number.isFinite(latest) && Number.isFinite(previous) && previous > 0 ? (latest / previous - 1) * 100 : null;
+  };
+  const applyMarketAllocation = (payload) => {
+    if (localStorage.getItem(allocationKey)) return;
+    const cpi = Number(payload?.macro?.cpi?.yoy);
+    const fx = Number(payload?.macro?.fx?.changePct);
+    const vti = trailingReturn(payload, 'VTI');
+    const tlt = trailingReturn(payload, 'TLT');
+    const gld = trailingReturn(payload, 'GLD');
+    if (![vti, tlt, gld].some(Number.isFinite) && !Number.isFinite(cpi) && !Number.isFinite(fx)) return;
+    const weights = [...allocationDefaults];
+    if (Number.isFinite(vti)) weights[0] += vti >= 0 ? 4 : -4;
+    if (Number.isFinite(tlt)) weights[1] += tlt >= 0 ? 2 : -2;
+    if (Number.isFinite(gld) || Number.isFinite(cpi)) weights[2] += (gld >= 0 || cpi >= 3) ? 3 : -2;
+    if (Number.isFinite(fx) && fx >= 1) { weights[0] -= 2; weights[3] += 2; }
+    weights[3] = 100 - weights[0] - weights[1] - weights[2];
+    const latestDate = payload?.coverageEnd ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(payload.coverageEnd)) : '최근 데이터';
+    const cpiText = Number.isFinite(cpi) ? `물가 ${cpi.toFixed(1)}%` : '물가 확인 중';
+    const fxText = Number.isFinite(payload?.macro?.fx?.usdKrw) ? `환율 ₩${Math.round(payload.macro.fx.usdKrw).toLocaleString('ko-KR')}` : '환율 확인 중';
+    renderAllocation(weights, `시장 데이터 자동 반영 · ${latestDate} · ${cpiText} · ${fxText}. VTI·TLT·GLD 최근 흐름을 참고해 비중을 조정했습니다.`);
+  };
+  const refreshMarketAllocation = async () => {
+    try {
+      const response = await fetch(`data/live-market.json?v=${Date.now()}`);
+      if (response.ok) applyMarketAllocation(await response.json());
+    } catch { /* 데이터 연결 실패 시 기본 비중을 유지한다. */ }
+  };
   renderAllocation(readSavedAllocation());
+  refreshMarketAllocation();
+  window.setInterval(refreshMarketAllocation, 5 * 60 * 1000);
   inputs.forEach((input) => input.addEventListener('input', () => renderAllocation(inputs.map((item) => item.value))));
   actions.querySelector('.allocation-save')?.addEventListener('click', () => {
     const values = inputs.map((input) => Number(input.value) || 0);

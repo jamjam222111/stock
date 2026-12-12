@@ -143,6 +143,7 @@ async function main() {
   let skipped = 0;
   let cpi = null;
   let macroError = null;
+  let fx = null;
 
   try {
     cpi = await fetchFredCpi();
@@ -150,6 +151,18 @@ async function main() {
   } catch (error) {
     macroError = `CPI: ${error.message}`;
     console.error(macroError);
+  }
+
+  try {
+    const fxRows = await fetchYahoo({ yahoo: 'KRW=X' });
+    const latestFx = fxRows.at(-1);
+    const previousFx = fxRows.at(-2);
+    if (!latestFx) throw new Error('환율 응답에 유효한 값이 없습니다.');
+    fx = { source: 'Yahoo Finance KRW=X', latestDate: latestFx.date, usdKrw: latestFx.price, previous: previousFx?.price ?? null, changePct: previousFx?.price ? (latestFx.price / previousFx.price - 1) * 100 : null };
+    console.log(`USD/KRW: ${latestFx.price.toFixed(2)} · ${latestFx.date.slice(0, 10)}`);
+  } catch (error) {
+    macroError = `${macroError ? `${macroError}; ` : ''}USD/KRW: ${error.message}`;
+    console.error(`USD/KRW: ${error.message}`);
   }
 
   for (const symbol of symbols) {
@@ -189,7 +202,7 @@ async function main() {
     coverageStart: allDates[0] || null,
     coverageEnd: allDates.at(-1) || null,
     symbolCount: Object.keys(data).length,
-    macro: { cpi },
+    macro: { cpi, fx },
     message: errors.length
       ? `${fetched}개 종목 갱신, ${skipped}개 종목 유지, ${errors.length}개 종목 실패`
       : `${fetched}개 종목 갱신, ${skipped}개 종목 유지. 최신 일봉 데이터가 반영되었습니다.`,
