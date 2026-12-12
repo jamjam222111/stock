@@ -54,3 +54,11 @@ body{background:var(--bg);color:var(--ink)}.site-header{background:rgba(247,249,
 .allocation-page .results-heading h2 em,.allocation-page .allocation-intro h1 em,.allocation-page .decision-table-section h2 em{color:var(--blue)}
 @media(max-width:720px){.allocation-page .allocation-nav{display:none}}
 @media(max-width:520px){.feature-page .back-home{display:none}.feature-page .nav-cta{font-size:9px}.feature-page .nav-cta span{font-size:10px}.feature-page .standalone-lab .lab-heading h2{font-size:44px;line-height:1.02;word-break:keep-all}.feature-page .site-header{padding-left:24px;padding-right:24px}}
+.landing-page .hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:520px;align-items:stretch}
+.landing-page .hero-actions .button{min-height:58px;padding:17px 18px;justify-content:space-between;box-shadow:0 10px 24px rgba(26,62,117,.12)}
+.landing-page .hero-actions .button-primary{font-size:13px;box-shadow:0 12px 28px rgba(40,100,215,.28)}
+.landing-page .hero-actions .allocation-hero-link{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700}
+.landing-page .hero-actions .decision-hero-link,.landing-page .hero-actions .text-link[href="#preview"]{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:13px 15px;background:#fff;border:1px solid #b9cbe7;color:var(--blue);font-size:11px;font-weight:700;box-shadow:0 8px 18px rgba(26,62,117,.07)}
+.landing-page .hero-actions .decision-hero-link:hover,.landing-page .hero-actions .text-link[href="#preview"]:hover{background:var(--blue-soft);border-color:var(--blue);transform:translateY(-2px)}
+.landing-page .hero-actions .decision-hero-link span,.landing-page .hero-actions .text-link[href="#preview"] span{font-size:16px;padding-left:8px}
+@media(max-width:520px){.landing-page .hero-actions{grid-template-columns:1fr;gap:10px;max-width:100%}.landing-page .hero-actions .button,.landing-page .hero-actions .decision-hero-link,.landing-page .hero-actions .text-link[href="#preview"]{min-height:56px}.landing-page .hero-actions .button-primary{font-size:14px}}
