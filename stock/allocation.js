@@ -1,6 +1,7 @@
 const $ = (selector) => document.querySelector(selector);
 const won = (value) => `₩${Math.round(value || 0).toLocaleString('ko-KR')}`;
 const pct = (value) => `${value >= 0 ? '+' : ''}${Number(value || 0).toFixed(2)}%`;
+const moneyDisplay = (value, suffix = '') => { const amount = Math.max(0, Number(value) || 0); return `₩${Math.round(amount).toLocaleString('ko-KR')} · ${Math.round(amount / 10000).toLocaleString('ko-KR')}만원${suffix}`; };
 
 const assetCatalog = [
   { ticker:'VTI', name:'미국 주식', short:'VTI', type:'stock', color:'#2864d7' },
@@ -26,7 +27,8 @@ let rebalance = 'monthly';
 let chartState = null;
 
 function asset(ticker) { return assetCatalog.find((item) => item.ticker === ticker) || assetCatalog[0]; }
-function markManualEdit() { autoAllocationActive = false; }
+function markManualEdit() { autoAllocationActive = false; if ($('#auto-allocation-status')) $('#auto-allocation-status').textContent = '직접 수정한 비중을 유지하고 있습니다.'; }
+function updateMoneyPreviews() { const initial = $('#initial-capital')?.value; const monthly = $('#monthly-contribution')?.value; if ($('#initial-capital-preview')) $('#initial-capital-preview').textContent = moneyDisplay(initial); if ($('#monthly-contribution-preview')) $('#monthly-contribution-preview').textContent = moneyDisplay(monthly, '/월'); }
 function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, (char) => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[char])); }
 
 function renderPortfolio() {
@@ -53,6 +55,7 @@ function updateAllocationView() {
   const stops = []; let cursor = 0;
   portfolio.forEach((item) => { const info = asset(item.ticker); const next = cursor + Number(item.weight || 0); stops.push(`${info.color} ${cursor}% ${next}%`); cursor = next; });
   $('#donut').style.background = `conic-gradient(${stops.join(',') || '#dce6f2 0 100%'})`;
+  $('#donut').setAttribute('aria-label', `포트폴리오 자산 배분 차트. ${portfolio.map((item) => `${asset(item.ticker).name} ${item.weight}%`).join(', ')}. 합계 ${total}%`);
   $('#legend').innerHTML = portfolio.map((item) => { const info = asset(item.ticker); return `<div class="legend-item" style="--legend-color:${info.color}"><span>${info.name}</span><strong>${item.weight}%</strong></div>`; }).join('');
 }
 
@@ -95,7 +98,7 @@ function runBacktest() {
   const result = { dates: usableDates, equity, finalValue, invested, mdd, cagr, volatility, rebalances, drawdownRange: `${usableDates[maxPeakIndex]} ~ ${usableDates[troughIndex]}` }; renderResult(result); chartState = result; drawChart(result); $('#results-section').scrollIntoView({ behavior:'smooth', block:'start' });
 }
 
-function renderResult(result) { const totalReturn = ((result.finalValue - result.invested) / Math.max(1, result.invested)) * 100; const stabilityScore = Math.max(0, Math.min(100, Math.round(100 - Math.abs(result.mdd) * 1.25 - result.volatility * 1.5))); const profitLabel = result.cagr >= 10 ? '높은 수익성' : result.cagr >= 5 ? '보통 수익성' : '낮은 수익성'; const stabilityLabel = stabilityScore >= 70 ? `안정성 ${stabilityScore}점` : stabilityScore >= 45 ? `중간 안정성 ${stabilityScore}점` : `변동성 높음 ${stabilityScore}점`; const riskLabel = Math.abs(result.mdd) <= 15 ? '낙폭 관리 양호' : Math.abs(result.mdd) <= 30 ? '하락 구간 확인' : '큰 하락 대비 필요'; $('#result-final').textContent = won(result.finalValue); $('#result-invested').textContent = won(result.invested); $('#result-return').textContent = `총수익 ${pct(totalReturn)}`; $('#result-mdd').textContent = pct(result.mdd); $('#result-cagr').textContent = pct(result.cagr); $('#result-volatility').textContent = pct(result.volatility); $('#result-rebalances').textContent = `${result.rebalances}회`; $('#result-drawdown-range').textContent = result.drawdownRange; $('#chart-current').textContent = won(result.finalValue); $('#result-period').textContent = `최근 ${$('#period-years').value}년 · ${rebalance === 'monthly' ? '월간' : rebalance === 'quarterly' ? '분기' : '연간'} 리밸런싱`; $('#profit-rating').textContent = profitLabel; $('#profit-reading-text').textContent = `연환산 ${pct(result.cagr)} · 총수익 ${pct(totalReturn)}. 복리 기준으로 읽어보세요.`; $('#stability-rating').textContent = stabilityLabel; $('#stability-reading-text').textContent = `최대 낙폭 ${pct(result.mdd)} · 변동성 ${pct(result.volatility)}. 낮을수록 흔들림이 작습니다.`; $('#risk-reading').textContent = riskLabel; $('#risk-reading-text').textContent = Math.abs(result.mdd) > 30 ? '수익률보다 먼저 투자금이 크게 줄어드는 구간을 감당할 수 있는지 확인하세요.' : '수익률과 낙폭을 함께 보고 내 투자기간에 맞는지 판단하세요.'; $('#chart-empty')?.classList.add('is-hidden'); }
+function renderResult(result) { const totalReturn = ((result.finalValue - result.invested) / Math.max(1, result.invested)) * 100; const directionLabel = totalReturn >= 0 ? '상승' : '하락'; const stabilityScore = Math.max(0, Math.min(100, Math.round(100 - Math.abs(result.mdd) * 1.25 - result.volatility * 1.5))); const profitLabel = result.cagr >= 10 ? '높은 수익성' : result.cagr >= 5 ? '보통 수익성' : '낮은 수익성'; const stabilityLabel = stabilityScore >= 70 ? `안정성 ${stabilityScore}점` : stabilityScore >= 45 ? `중간 안정성 ${stabilityScore}점` : `변동성 높음 ${stabilityScore}점`; const riskLabel = Math.abs(result.mdd) <= 15 ? '낙폭 관리 양호' : Math.abs(result.mdd) <= 30 ? '하락 구간 확인' : '큰 하락 대비 필요'; $('#result-final').textContent = won(result.finalValue); $('#result-invested').textContent = won(result.invested); $('#result-return').textContent = `총수익 ${directionLabel} ${pct(totalReturn)}`; $('#result-mdd').textContent = `최대 하락 ${pct(result.mdd)}`; $('#result-cagr').textContent = pct(result.cagr); $('#result-volatility').textContent = pct(result.volatility); $('#result-rebalances').textContent = `${result.rebalances}회`; $('#result-drawdown-range').textContent = result.drawdownRange; $('#chart-current').textContent = won(result.finalValue); $('#result-period').textContent = `최근 ${$('#period-years').value}년 · ${rebalance === 'monthly' ? '월간' : rebalance === 'quarterly' ? '분기' : '연간'} 리밸런싱`; $('#profit-rating').textContent = profitLabel; $('#profit-reading-text').textContent = `연환산 ${pct(result.cagr)} · 총수익 ${directionLabel} ${pct(totalReturn)}. 복리 기준으로 읽어보세요.`; $('#stability-rating').textContent = stabilityLabel; $('#stability-reading-text').textContent = `최대 낙폭 ${pct(result.mdd)} · 변동성 ${pct(result.volatility)}. 낮을수록 흔들림이 작습니다.`; $('#risk-reading').textContent = riskLabel; $('#risk-reading-text').textContent = Math.abs(result.mdd) > 30 ? '수익률보다 먼저 투자금이 크게 줄어드는 구간을 감당할 수 있는지 확인하세요.' : '수익률과 낙폭을 함께 보고 내 투자기간에 맞는지 판단하세요.'; $('#chart-empty')?.classList.add('is-hidden'); }
 
 function drawChart(result) { const canvas = $('#portfolio-chart'); const ctx = canvas.getContext('2d'); const width = canvas.width; const height = canvas.height; ctx.clearRect(0, 0, width, height); const padding = { left: 18, right: 18, top: 18, bottom: 30 }; const min = Math.min(...result.equity) * .96; const max = Math.max(...result.equity) * 1.04; const range = max - min || 1; ctx.strokeStyle = '#e2e9f2'; ctx.lineWidth = 1; for(let row=1;row<5;row+=1){const y=padding.top+(height-padding.top-padding.bottom)*row/5;ctx.beginPath();ctx.moveTo(padding.left,y);ctx.lineTo(width-padding.right,y);ctx.stroke();} const point=(value,index)=>[padding.left+index/(result.equity.length-1)*(width-padding.left-padding.right),height-padding.bottom-(value-min)/range*(height-padding.top-padding.bottom)]; const gradient=ctx.createLinearGradient(0,padding.top,0,height-padding.bottom);gradient.addColorStop(0,'rgba(40,100,215,.22)');gradient.addColorStop(1,'rgba(40,100,215,0)'); ctx.beginPath(); result.equity.forEach((value,index)=>{const [x,y]=point(value,index);index?ctx.lineTo(x,y):ctx.moveTo(x,y)}); const last=point(result.equity.at(-1),result.equity.length-1);ctx.lineTo(last[0],height-padding.bottom);ctx.lineTo(padding.left,height-padding.bottom);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();ctx.beginPath();result.equity.forEach((value,index)=>{const [x,y]=point(value,index);index?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle='#2864d7';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle='#8c9bad';ctx.font='12px Manrope';ctx.fillText(result.dates[0],padding.left,height-8);ctx.fillText(result.dates.at(-1),width-85,height-8); }
 
@@ -108,6 +111,9 @@ $('#equal-weight').addEventListener('click', () => { markManualEdit();const weig
 $('#save-allocation').addEventListener('click', () => { localStorage.setItem('quantly-portfolio-allocation-v1',JSON.stringify({portfolio,rebalance}));$('#weight-status-text').textContent='이 포트폴리오를 저장했습니다.'; });
 $('#reset-allocation').addEventListener('click', () => { markManualEdit();portfolio=structuredClone(defaults);rebalance='monthly';document.querySelectorAll('#rebalance-options button').forEach((button)=>button.classList.toggle('active',button.dataset.value==='monthly'));renderPortfolio();});
 $('#run-backtest').addEventListener('click', runBacktest);
+$('#initial-capital')?.addEventListener('input', updateMoneyPreviews);
+$('#monthly-contribution')?.addEventListener('input', updateMoneyPreviews);
+updateMoneyPreviews();
 
 function movingAverage(values, period) { const valid = values.filter(Number.isFinite); const slice = valid.slice(-period); return slice.reduce((sum, value) => sum + value, 0) / Math.max(1, slice.length); }
 function marketMetric(ticker) {
@@ -162,6 +168,8 @@ function autoAllocate() {
   const summary = portfolio.map((item) => `${asset(item.ticker).name} ${item.weight}% (${won(capital * item.weight / 100)})`).join(' · ');
   const cpiText = Number.isFinite(cpiYoy) ? `최근 CPI 전년 대비 ${cpiYoy.toFixed(1)}%` : '최근 CPI 데이터 없음';
   $('#auto-allocation-note').textContent = `데이터 기반 후보를 만들었습니다 · 시장 신호 ${status} · ${cpiText}. ${summary}. 확정 추천이 아니므로 비중과 백테스트 결과를 확인한 뒤 직접 결정하세요.`;
+  $('#auto-allocation-status').textContent = '자동 배분 적용 완료 · 아래 비중을 확인한 뒤 백테스트를 실행하세요.';
+  $('#auto-allocate').innerHTML = '시장 데이터로 다시 계산 <span>↻</span>';
   renderAllocationReasons(status, metrics, cpiYoy);
 }
 function marketSignal() {
