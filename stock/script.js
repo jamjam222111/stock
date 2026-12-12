@@ -75,9 +75,50 @@ async function refreshLandingDataStatus() {
     document.querySelector('#landing-data-range')?.replaceChildren(document.createTextNode(`${start} — ${end} · ${payload.symbolCount || Object.keys(payload.data || {}).length}개 종목`));
     document.querySelector('#landing-latest-date')?.replaceChildren(document.createTextNode(latest));
     document.querySelector('#landing-symbol-count')?.replaceChildren(document.createTextNode(`${payload.symbolCount || Object.keys(payload.data || {}).length}개 최신`));
+    document.querySelector('#landing-years')?.replaceChildren(document.createTextNode(`${Math.max(1, Number(end) - Number(start))}`));
+    updateLandingComparison(payload);
   } catch { /* 연결 실패 시 기존 화면을 유지한다. */ }
 }
 if (document.querySelector('.landing-page')) { refreshLandingDataStatus(); window.setInterval(refreshLandingDataStatus, 5 * 60 * 1000); }
+
+function summarizeMarketSeries(payload, tickers, weights) {
+  const maps = tickers.map((ticker) => new Map((payload.data?.[ticker]?.rows || []).map((row) => [String(row.date).slice(0, 10), Number(row.price)]).filter((row) => Number.isFinite(row[1]))));
+  if (maps.some((map) => map.size < 2)) return null;
+  const dates = [...maps[0].keys()].filter((date) => maps.every((map) => map.has(date))).slice(-2520);
+  if (dates.length < 2) return null;
+  const firstPrices = maps.map((map) => map.get(dates[0]));
+  const equity = dates.map((date) => maps.reduce((sum, map, index) => sum + (map.get(date) / firstPrices[index]) * weights[index], 0));
+  const returns = equity.slice(1).map((value, index) => value / equity[index] - 1);
+  const average = returns.reduce((sum, value) => sum + value, 0) / returns.length;
+  const variance = returns.reduce((sum, value) => sum + (value - average) ** 2, 0) / returns.length;
+  let peak = equity[0]; let mdd = 0;
+  equity.forEach((value) => { peak = Math.max(peak, value); mdd = Math.min(mdd, (value - peak) / peak); });
+  const years = Math.max((new Date(dates.at(-1)) - new Date(dates[0])) / (365.25 * 86400000), 1 / 365);
+  return { cagr: (Math.pow(equity.at(-1), 1 / years) - 1) * 100, volatility: Math.sqrt(variance) * Math.sqrt(252) * 100, mdd: mdd * 100, final: 10000000 * equity.at(-1), dates };
+}
+
+function updateLandingComparison(payload) {
+  const summaries = {
+    allweather: summarizeMarketSeries(payload, ['VTI', 'TLT', 'GLD', 'SHY'], [.3, .4, .15, .15]),
+    spy: summarizeMarketSeries(payload, ['SPY'], [1]),
+    balanced: summarizeMarketSeries(payload, ['VTI', 'TLT'], [.6, .4]),
+  };
+  const formatPct = (value) => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${value.toFixed(2)}%` : '데이터 부족';
+  const formatWon = (value) => Number.isFinite(value) ? `₩${Math.round(value).toLocaleString('ko-KR')}` : '데이터 부족';
+  Object.entries(summaries).forEach(([key, summary]) => {
+    if (!summary) return;
+    document.querySelector(`#compare-${key}-cagr`)?.replaceChildren(document.createTextNode(formatPct(summary.cagr)));
+    document.querySelector(`#compare-${key}-vol`)?.replaceChildren(document.createTextNode(formatPct(summary.volatility)));
+    document.querySelector(`#compare-${key}-mdd`)?.replaceChildren(document.createTextNode(formatPct(summary.mdd)));
+    document.querySelector(`#compare-${key}-final`)?.replaceChildren(document.createTextNode(formatWon(summary.final)));
+  });
+  const latest = payload.coverageEnd ? new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date(payload.coverageEnd)) : '최근 데이터';
+  const cpi = Number(payload.macro?.cpi?.yoy); const fx = Number(payload.macro?.fx?.usdKrw);
+  const macroText = `${Number.isFinite(cpi) ? `미국 CPI 전년 대비 ${cpi.toFixed(1)}%` : 'CPI 확인 중'} · ${Number.isFinite(fx) ? `USD/KRW ₩${Math.round(fx).toLocaleString('ko-KR')}` : '환율 확인 중'}`;
+  const hasAll = Object.values(summaries).every(Boolean);
+  const status = document.querySelector('#compare-data-status');
+  if (status) status.textContent = hasAll ? `최신 일봉 기준 ${latest} · ${macroText} · 초기금 ₩10,000,000 · 배당·세금·환율 효과는 별도 확인이 필요합니다.` : '비교에 필요한 최신 데이터가 부족합니다. 데이터 갱신 후 다시 계산합니다.';
+}
 
 // 랜딩페이지 안에서 자산 비중을 직접 편집하고 저장한다.
 const allocationCard = document.querySelector('.allocation-card');

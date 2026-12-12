@@ -16,6 +16,7 @@ const symbols = [
   { ticker: 'KO', name: 'Coca-Cola', market: 'US', yahoo: 'KO', twelve: 'KO', refreshHours: 24 },
   { ticker: 'MCD', name: "McDonald's", market: 'US', yahoo: 'MCD', twelve: 'MCD', refreshHours: 24 },
   { ticker: 'WMT', name: 'Walmart', market: 'US', yahoo: 'WMT', twelve: 'WMT', refreshHours: 24 },
+  { ticker: 'SPY', name: 'SPDR S&P 500 ETF', market: 'US', yahoo: 'SPY', twelve: 'SPY', refreshHours: 24 },
   { ticker: 'VTI', name: 'Vanguard Total Stock Market ETF', market: 'US', yahoo: 'VTI', twelve: 'VTI', refreshHours: 24 },
   { ticker: 'TLT', name: 'iShares 20+ Year Treasury Bond ETF', market: 'US', yahoo: 'TLT', twelve: 'TLT', refreshHours: 24 },
   { ticker: 'GLD', name: 'SPDR Gold Shares', market: 'US', yahoo: 'GLD', twelve: 'GLD', refreshHours: 24 },

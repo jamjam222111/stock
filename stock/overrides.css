@@ -62,3 +62,5 @@ body{background:var(--bg);color:var(--ink)}.site-header{background:rgba(247,249,
 .landing-page .hero-actions .decision-hero-link:hover,.landing-page .hero-actions .text-link[href="#preview"]:hover{background:var(--blue-soft);border-color:var(--blue);transform:translateY(-2px)}
 .landing-page .hero-actions .decision-hero-link span,.landing-page .hero-actions .text-link[href="#preview"] span{font-size:16px;padding-left:8px}
 @media(max-width:520px){.landing-page .hero-actions{grid-template-columns:1fr;gap:10px;max-width:100%}.landing-page .hero-actions .button,.landing-page .hero-actions .decision-hero-link,.landing-page .hero-actions .text-link[href="#preview"]{min-height:56px}.landing-page .hero-actions .button-primary{font-size:14px}}
+/* 최신 데이터 비교표 안내 */
+.compare-data-status{margin:-28px 0 18px;color:#6b7c92;font-size:11px;line-height:1.7}.comparison-table [id]{font-variant-numeric:tabular-nums}
